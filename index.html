@@ -730,10 +730,10 @@ $('iaRem').onchange=$('iaTok').onchange=()=>{try{if($('iaRem').checked&&$('iaTok
 if(!/claude|anthropic/i.test(location.hostname)&&location.protocol.startsWith('http'))$('iaWarn').hidden=true;
 let gradioMod=null;
 async function gradio(){if(!gradioMod)gradioMod=await import('https://cdn.jsdelivr.net/npm/@gradio/client@2.8.0/dist/browser.js');return gradioMod}
-function iaPick(api){const eps=Object.entries((api&&api.named_endpoints)||{});
- const lyr=p=>/^lyrics?$/i.test(p.parameter_name||'')||/^lyrics?$/i.test((p.label||'').trim());
- const score=([n,e])=>{const ps=e.parameters||[];if(!ps.some(lyr))return-1;return(/text2music|generate|music/i.test(n)?10:0)+ps.length};
- return eps.map(x=>[x,score(x)]).filter(x=>x[1]>=0).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]}
+function iaPick(api){const lyr=p=>/^lyrics?$/i.test(p.parameter_name||'')||/^lyrics?$/i.test((p.label||'').trim());
+ const all=[...Object.entries((api&&api.named_endpoints)||{}),...Object.entries((api&&api.unnamed_endpoints)||{}).map(([k,e])=>[+k,e])];
+ const score=([n,e])=>{const ps=(e&&e.parameters)||[];if(!ps.some(lyr))return-1;return(/text2music|generate|music/i.test(String(n))?10:0)+ps.length};
+ const best=all.map(x=>({n:x[0],e:x[1],s:score(x)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s)[0];return best||null}
 function iaArgs(ps,tags,lyr,dur){return ps.map(p=>{const n=(p.parameter_name||'')+' '+(p.label||''),t=(p.type&&p.type.type)||p.python_type&&p.python_type.type||'';
  if(/^lyrics?$/i.test(p.parameter_name||'')||/^lyrics?$/i.test((p.label||'').trim()))return lyr;
  if(/duration/i.test(n))return dur;
@@ -752,8 +752,8 @@ async function iaGo(){if(iaBusy)return;const tags=$('iaTags').value.trim(),lyr=$
   const tok=$('iaTok').value.trim(),opt=tok?{hf_token:tok,token:tok}:{};
   iaStatus('Connexion au modèle '+$('iaSpace').value.trim()+'…',12);
   const cl=await Client.connect($('iaSpace').value.trim(),opt);
-  const api=await cl.view_api();const ep=iaPick(api);if(!ep)throw new Error('Ce modèle ne propose pas de génération avec paroles.');
-  const args=iaArgs(api.named_endpoints[ep].parameters,tags,lyr,+$('iaDur').value);
+  const api=await cl.view_api();const pk=iaPick(api);if(!pk)throw new Error('Ce modèle ne propose pas de génération avec paroles.');
+  const ep=pk.n,args=iaArgs(pk.e.parameters,tags,lyr,+$('iaDur').value);
   iaStatus('File d\'attente…',20);let data=null;
   const job=cl.submit(ep,args);
   for await(const m of job){
