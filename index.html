@@ -229,7 +229,7 @@ textarea{width:100%;min-height:340px;font-size:17px;line-height:1.6;border-radiu
 .song audio{margin-top:6px}
 </style>
 <section id="ia" role="tabpanel" hidden class="ia">
- <div class="iaHead"><h2>IA Musique</h2><p>Le modèle ouvert ACE-Step chante et rappe tes paroles sur une musique qu'il compose. Gratuit, via Hugging Face.</p></div>
+ <div class="iaHead"><h2>IA Musique</h2><p>Le modèle ouvert ACE-Step chante et rappe tes paroles sur une musique qu'il compose. Gratuit, via Hugging Face. <span style="opacity:.6">(version 4)</span></p></div>
  <div class="nomic" id="iaWarn" style="margin:0 0 14px">Dans l'appli Claude, la connexion à l'IA est bloquée. Ouvre cette page depuis GitHub Pages (dans Chrome) pour générer ton morceau.</div>
  <div class="card">
   <div class="f"><label for="iaTags">Style (en anglais, séparé par des virgules)</label><textarea id="iaTags" style="min-height:80px"></textarea></div>
@@ -768,14 +768,15 @@ async function iaGo(){if(iaBusy)return;const tags=$('iaTags').value.trim(),lyr=$
     else if(st==='pending'||st==='generating'){const el=Math.round((Date.now()-t0)/1000);iaStatus('L\'IA compose et chante… '+el+' s',Math.min(90,30+el))}}
    if(m.type==='data'){data=m.data;break}}
   const sp=$('iaSpace').value.trim(),root=(cl.config&&cl.config.root)||('https://'+sp.toLowerCase().replace(/[\/_.]/g,'-')+'.hf.space');
-  const url=findAudio(data,root,false)||findAudio(data,root,true);if(!url){let pv='';try{pv=JSON.stringify(data).slice(0,400)}catch(e){pv=String(data)}throw new Error('Pas de fichier audio dans la réponse. Réponse du modèle : '+pv)}
+  const url=findAudio(data,root,false)||findAudio(data,root,true);const empty=v=>v==null||v===''||(Array.isArray(v)&&v.every(empty));if(!url&&empty(data))throw new Error('VIDE');
+  if(!url){let pv='';try{pv=JSON.stringify(data).slice(0,400)}catch(e){pv=String(data)}throw new Error('Pas de fichier audio dans la réponse. Réponse du modèle : '+pv)}
   iaStatus('Téléchargement du morceau…',94);
   const res=await fetch(url,tok?{headers:{Authorization:'Bearer '+tok}}:{});if(!res.ok)throw new Error('Téléchargement refusé ('+res.status+')');
   const blob=await res.blob(),ext=(url.match(/\.(wav|mp3|flac|ogg|m4a)/i)||[,'wav'])[1].toLowerCase();
   iaSongs.unshift({blob,ext,name:(S.title||'Mon son')+' (IA '+(iaSongs.length+1)+')',url:URL.createObjectURL(blob)});drawSongs();
   iaStatus('Morceau prêt en '+Math.round((Date.now()-t0)/1000)+' s.',100)}
  catch(e){const m=String(e&&e.message||e);
-  iaStatus(/quota|GPU|ZeroGPU|exceeded/i.test(m)?'Quota de calcul gratuit atteint. Réessaie plus tard, ou ajoute un jeton Hugging Face gratuit dans Réglages avancés.':/fetch|network|Failed|load|CSP|import/i.test(m)?'Connexion impossible. Ouvre la page depuis GitHub Pages dans Chrome (bloqué dans l\'appli Claude). Détail : '+m:'Erreur : '+m)}
+  iaStatus(m==='VIDE'?'Le modèle a répondu sans morceau : il est sûrement surchargé ou ton quota de calcul gratuit est épuisé. Réessaie dans quelques minutes, ou ajoute un jeton Hugging Face gratuit dans Réglages avancés.':/quota|GPU|ZeroGPU|exceeded/i.test(m)?'Quota de calcul gratuit atteint. Réessaie plus tard, ou ajoute un jeton Hugging Face gratuit dans Réglages avancés.':/fetch|network|Failed|load|CSP|import/i.test(m)?'Connexion impossible. Ouvre la page depuis GitHub Pages dans Chrome (bloqué dans l\'appli Claude). Détail : '+m:'Erreur : '+m)}
  iaBusy=false;$('iaGo').disabled=false;setTimeout(()=>$('iaProgW').hidden=true,1500)}
 $('iaGo').onclick=iaGo;
 function drawSongs(){$('iaSongs').innerHTML=iaSongs.map((g,i)=>'<div class="song"><b>'+esc(g.name)+'</b><audio controls src="'+g.url+'"></audio><div class="row" style="margin-top:6px"><button data-ia="add" data-i="'+i+'">Ajouter au projet</button><button data-ia="dl" data-i="'+i+'">Télécharger</button><span class="small" data-m="'+i+'"></span></div></div>').join('')}
