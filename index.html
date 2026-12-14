@@ -741,9 +741,14 @@ function iaArgs(ps,tags,lyr,dur){return ps.map(p=>{const n=(p.parameter_name||''
  if(/vocal.?lang|language/i.test(n))return 'fr';
  if(p.parameter_has_default)return p.parameter_default;
  if(/bool/i.test(t))return false;if(/number|float|int/i.test(t))return 0;return null})}
-function findAudio(x){if(!x)return null;if(typeof x==='string')return /^https?:.*\.(wav|mp3|flac|ogg|m4a)(\?|$)/i.test(x)?x:null;
- if(Array.isArray(x)){for(const y of x){const r=findAudio(y);if(r)return r}return null}
- if(typeof x==='object'){if(x.url&&/\.(wav|mp3|flac|ogg|m4a)(\?|$)/i.test(x.url+(x.orig_name||'')))return x.url;if(x.url&&/audio/i.test(x.mime_type||''))return x.url;for(const k in x){const r=findAudio(x[k]);if(r)return r}}return null}
+const AEXT=/\.(wav|mp3|flac|ogg|m4a|aac|opus|webm)(\?|$)/i;
+function fileUrl(path,root){return /^https?:/i.test(path)?path:root.replace(/\/$/,'')+'/gradio_api/file='+path}
+function findAudio(x,root,loose){if(x==null)return null;
+ if(typeof x==='string'){if(AEXT.test(x))return fileUrl(x,root);if(loose&&/^https?:\/\/.*\/file=/i.test(x))return x;return null}
+ if(Array.isArray(x)){for(const y of x){const r=findAudio(y,root,loose);if(r)return r}return null}
+ if(typeof x==='object'){const nm=(x.orig_name||'')+(x.path||'')+(x.url||'');
+  if((x.url||x.path)&&(AEXT.test(nm)||/audio/i.test(x.mime_type||'')||loose))return x.url||fileUrl(x.path,root);
+  for(const k in x){const r=findAudio(x[k],root,loose);if(r)return r}}return null}
 function iaStatus(t,pct){$('iaStat').textContent=t;if(pct!=null){$('iaProgW').hidden=false;$('iaProgB').style.width=pct+'%'}}
 let iaBusy=false;
 async function iaGo(){if(iaBusy)return;const tags=$('iaTags').value.trim(),lyr=$('iaLyr').value.trim();if(!lyr){iaStatus('Ajoute des paroles d\'abord.');return}
@@ -762,7 +767,8 @@ async function iaGo(){if(iaBusy)return;const tags=$('iaTags').value.trim(),lyr=$
     if(m.queue&&m.position!=null)iaStatus('File d\'attente : position '+(m.position+1)+(m.eta?' · ~'+Math.round(m.eta)+' s':''),25);
     else if(st==='pending'||st==='generating'){const el=Math.round((Date.now()-t0)/1000);iaStatus('L\'IA compose et chante… '+el+' s',Math.min(90,30+el))}}
    if(m.type==='data'){data=m.data;break}}
-  const url=findAudio(data);if(!url)throw new Error('Pas de fichier audio dans la réponse.');
+  const sp=$('iaSpace').value.trim(),root=(cl.config&&cl.config.root)||('https://'+sp.toLowerCase().replace(/[\/_.]/g,'-')+'.hf.space');
+  const url=findAudio(data,root,false)||findAudio(data,root,true);if(!url){let pv='';try{pv=JSON.stringify(data).slice(0,400)}catch(e){pv=String(data)}throw new Error('Pas de fichier audio dans la réponse. Réponse du modèle : '+pv)}
   iaStatus('Téléchargement du morceau…',94);
   const res=await fetch(url,tok?{headers:{Authorization:'Bearer '+tok}}:{});if(!res.ok)throw new Error('Téléchargement refusé ('+res.status+')');
   const blob=await res.blob(),ext=(url.match(/\.(wav|mp3|flac|ogg|m4a)/i)||[,'wav'])[1].toLowerCase();
