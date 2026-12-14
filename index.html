@@ -229,7 +229,7 @@ textarea{width:100%;min-height:340px;font-size:17px;line-height:1.6;border-radiu
 .song audio{margin-top:6px}
 </style>
 <section id="ia" role="tabpanel" hidden class="ia">
- <div class="iaHead"><h2>IA Musique</h2><p>Le modèle ouvert ACE-Step chante et rappe tes paroles sur une musique qu'il compose. Gratuit, via Hugging Face. <span style="opacity:.6">(version 5)</span></p></div>
+ <div class="iaHead"><h2>IA Musique</h2><p>Le modèle ouvert ACE-Step chante et rappe tes paroles sur une musique qu'il compose. Gratuit, via Hugging Face. <span style="opacity:.6">(version 6)</span></p></div>
  <div class="nomic" id="iaWarn" style="margin:0 0 14px">Dans l'appli Claude, la connexion à l'IA est bloquée. Ouvre cette page depuis GitHub Pages (dans Chrome) pour générer ton morceau.</div>
  <div class="card">
   <div class="f"><label for="iaTags">Style (en anglais, séparé par des virgules)</label><textarea id="iaTags" style="min-height:80px"></textarea></div>
@@ -733,8 +733,12 @@ let gradioMod=null;
 async function gradio(){if(!gradioMod)gradioMod=await import('https://cdn.jsdelivr.net/npm/@gradio/client@2.8.0/dist/browser.js');return gradioMod}
 function iaPick(api){const lyr=p=>/^lyrics?$/i.test(p.parameter_name||'')||/^lyrics?$/i.test((p.label||'').trim());
  const all=[...Object.entries((api&&api.named_endpoints)||{}),...Object.entries((api&&api.unnamed_endpoints)||{}).map(([k,e])=>[+k,e])];
- const score=([n,e])=>{const ps=(e&&e.parameters)||[];if(!ps.some(lyr))return-1;return(/text2music|generate|music/i.test(String(n))?10:0)+ps.length};
- const best=all.map(x=>({n:x[0],e:x[1],s:score(x)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s)[0];return best||null}
+ const score=([n,e])=>{const ps=(e&&e.parameters)||[];if(!ps.some(lyr))return-1;const nm=String(n),pn=ps.map(p=>p.parameter_name||p.label||'').join(' ');
+  let sc=0;if(/text2music/i.test(nm))sc+=100;else if(/generat|create|music/i.test(nm))sc+=40;
+  if(/edit|repaint|retake|extend|sample|lora|load|reuse|cover|complete/i.test(nm))sc-=200;
+  if(/duration/i.test(pn))sc+=30;if(/edit_|repaint_|retake_|extend_|src_audio|source_audio/i.test(pn))sc-=80;return sc};
+ const ranked=all.map(x=>({n:x[0],e:x[1],s:score(x)})).filter(x=>x.s>-1000&&x.e&&(x.e.parameters||[]).some(lyr)).sort((a,b)=>b.s-a.s);
+ try{ilog('Fonctions : '+ranked.map(x=>x.n+'('+x.s+')').join(', '))}catch(e){}return ranked[0]||null}
 function iaArgs(ps,tags,lyr,dur){return ps.map(p=>{const n=(p.parameter_name||'')+' '+(p.label||''),t=(p.type&&p.type.type)||p.python_type&&p.python_type.type||'';
  if(/^lyrics?$/i.test(p.parameter_name||'')||/^lyrics?$/i.test((p.label||'').trim()))return lyr;
  if(/duration/i.test(n))return dur;
